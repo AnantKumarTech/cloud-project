@@ -14,6 +14,17 @@ export default defineConfig({
         target: 'http://localhost:5000',
         changeOrigin: true,
       },
+      '/s': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+        bypass(req) {
+          const url = req.url || '';
+          if (url.includes('download=') || url.includes('inline=')) return undefined;
+          const accept = req.headers.accept || '';
+          if (accept.includes('text/html')) return '/index.html';
+          return undefined;
+        },
+      },
     },
   },
 });

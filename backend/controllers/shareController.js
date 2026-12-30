@@ -14,9 +14,20 @@ const { logActivity } = require('../services/activityService');
 
 function getFrontendBaseUrl(req) {
   const configured = process.env.FRONTEND_URL;
-  if (configured) return configured.replace(/\/+$/, '');
+  if (configured) return configured.trim().replace(/\/+$/, '');
   const origin = req.headers.origin;
   if (origin) return origin.replace(/\/+$/, '');
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  if (host) {
+    const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
+    return `${proto}://${String(host).split(',')[0].trim()}`;
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim().replace(/\/+$/, '')}`;
+  }
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL.trim().replace(/\/+$/, '')}`;
+  }
   return 'http://localhost:5173';
 }
 

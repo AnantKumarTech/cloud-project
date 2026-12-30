@@ -88,7 +88,7 @@ export const fileAPI = {
 export const shareAPI = {
   getMetadata: (token) => axios.get(`${API_BASE_URL}/api/share/${token}`),
   getDownloadUrl: (token, inline = false) =>
-    `${API_BASE_URL}/s/${token}${inline ? '?inline=true' : ''}`,
+    `${API_BASE_URL}/s/${token}${inline ? '?inline=true' : '?download=1'}`,
 };
 
 export const activityAPI = {

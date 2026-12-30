@@ -3,8 +3,9 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const SYSTEM_CONFIG = require('./config/systemConfig');
+const connectDB = require('./config/db');
 const { getGitCommitHash } = require('./utils/formatters');
-const { isConfigured: isStorageConfigured } = require('./services/storageService');
+const { isConfigured: isStorageConfigured, ensureBucket } = require('./services/storageService');
 const authRoutes = require('./routes/authRoutes');
 const tenantRoutes = require('./routes/tenantRoutes');
 const fileRoutes = require('./routes/fileRoutes');
@@ -17,6 +18,14 @@ function buildAllowedOrigins() {
   if (process.env.FRONTEND_URL) {
     origins.add(process.env.FRONTEND_URL.trim().replace(/\/+$/, ''));
   }
+  if (process.env.VERCEL_URL) {
+    origins.add(`https://${process.env.VERCEL_URL.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '')}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    origins.add(
+      `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '')}`
+    );
+  }
   if (process.env.ALLOWED_ORIGINS) {
     process.env.ALLOWED_ORIGINS.split(',')
       .map((o) => o.trim().replace(/\/+$/, ''))
@@ -26,7 +35,7 @@ function buildAllowedOrigins() {
   return origins;
 }
 
-function createApp() {
+function createApp({ ensureDb = false } = {}) {
   const app = express();
   const allowedOrigins = buildAllowedOrigins();
 
@@ -70,7 +79,7 @@ function createApp() {
   });
   app.use('/api', apiLimiter);
 
-  // Mandatory hackathon health endpoint
+  // Mandatory hackathon health endpoint (does not require DB cold start)
   app.get('/health', (req, res) => {
     res.status(200).json({
       roll_no: SYSTEM_CONFIG.ROLL_NO,
@@ -94,6 +103,24 @@ function createApp() {
     });
   });
 
+  // Lazy MongoDB connection for serverless environments (Vercel)
+  const ensureDatabaseConnected = async (req, res, next) => {
+    if (!ensureDb) return next();
+    try {
+      await connectDB();
+      if (isStorageConfigured() && !globalThis.__campusdriveBucketChecked) {
+        globalThis.__campusdriveBucketChecked = true;
+        ensureBucket().catch((err) => {
+          globalThis.__campusdriveBucketChecked = false;
+          console.warn('[Storage] Bucket check warning:', err.message);
+        });
+      }
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
+
   // Public expiring share links (no login required)
   const shareLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -103,14 +130,15 @@ function createApp() {
     skip: () => process.env.NODE_ENV === 'test',
     message: { error: 'Too many share link requests. Please try again shortly.' },
   });
-  app.get('/api/share/:token', shareLimiter, shareController.getShareMetadata);
-  app.get('/s/:token', shareLimiter, shareController.downloadSharedFile);
+  app.get('/api/share/:token', shareLimiter, ensureDatabaseConnected, shareController.getShareMetadata);
+  app.get('/api/s/:token', shareLimiter, ensureDatabaseConnected, shareController.downloadSharedFile);
+  app.get('/s/:token', shareLimiter, ensureDatabaseConnected, shareController.downloadSharedFile);
 
   // Authenticated REST API routes
-  app.use('/api/auth', authRoutes);
-  app.use('/api/tenants', tenantRoutes);
-  app.use('/api/files', fileRoutes);
-  app.use('/api/activities', activityRoutes);
+  app.use('/api/auth', ensureDatabaseConnected, authRoutes);
+  app.use('/api/tenants', ensureDatabaseConnected, tenantRoutes);
+  app.use('/api/files', ensureDatabaseConnected, fileRoutes);
+  app.use('/api/activities', ensureDatabaseConnected, activityRoutes);
 
   // Root info response
   app.get('/', (req, res) => {

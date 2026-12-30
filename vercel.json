@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "buildCommand": "cd frontend && npm install && npm run build",
+  "outputDirectory": "frontend/dist",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/health",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/s/:token",
+      "has": [{ "type": "query", "key": "download" }],
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/s/:token",
+      "has": [{ "type": "query", "key": "inline" }],
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/s/:token",
+      "missing": [{ "type": "header", "key": "accept", "value": ".*text/html.*" }],
+      "destination": "/api/index.js"
+    },
+    {
+      "source": "/s/:token",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/((?!api/|health$|assets/|.*\\..*).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
