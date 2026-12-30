@@ -1,43 +1,83 @@
 {
-  "version": 2,
-  "buildCommand": "cd frontend && npm install && npm run build",
-  "outputDirectory": "frontend/dist",
-  "functions": {
-    "api/index.js": {
-      "maxDuration": 30
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "campusdrive-api": {
+      "root": "backend",
+      "framework": "express",
+      "entrypoint": "server.js",
+      "buildCommand": "npm run build",
+      "functions": {
+        "server.js": {
+          "maxDuration": 30
+        }
+      }
+    },
+    "frontend": {
+      "root": "frontend",
+      "framework": "vite",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
     }
   },
   "rewrites": [
     {
       "source": "/health",
-      "destination": "/api/index.js"
+      "destination": {
+        "service": "campusdrive-api"
+      }
     },
     {
       "source": "/api/(.*)",
-      "destination": "/api/index.js"
+      "destination": {
+        "service": "campusdrive-api"
+      }
     },
     {
       "source": "/s/:token",
-      "has": [{ "type": "query", "key": "download" }],
-      "destination": "/api/index.js"
+      "has": [
+        {
+          "type": "query",
+          "key": "download"
+        }
+      ],
+      "destination": {
+        "service": "campusdrive-api"
+      }
     },
     {
       "source": "/s/:token",
-      "has": [{ "type": "query", "key": "inline" }],
-      "destination": "/api/index.js"
+      "has": [
+        {
+          "type": "query",
+          "key": "inline"
+        }
+      ],
+      "destination": {
+        "service": "campusdrive-api"
+      }
     },
     {
       "source": "/s/:token",
-      "missing": [{ "type": "header", "key": "accept", "value": ".*text/html.*" }],
-      "destination": "/api/index.js"
+      "missing": [
+        {
+          "type": "header",
+          "key": "accept",
+          "value": ".*text/html.*"
+        }
+      ],
+      "destination": {
+        "service": "campusdrive-api"
+      }
     },
     {
-      "source": "/s/:token",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/((?!api/|health$|assets/|.*\\..*).*)",
-      "destination": "/index.html"
+      "source": "/(.*)",
+      "destination": {
+        "service": "frontend"
+      }
     }
   ]
 }

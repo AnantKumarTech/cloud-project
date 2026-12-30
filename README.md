@@ -169,22 +169,31 @@ See [`.env.example`](.env.example):
 - **Backend (Render)**: `PORT`, `NODE_ENV`, `ROLL_NO`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET`, `FRONTEND_URL`, `ALLOWED_ORIGINS`
 - **Frontend (Vercel)**: `VITE_API_URL`
 
-### Cloud Service Setup Guide (Free Tier — Single Vercel Project)
+### Cloud Service Setup Guide (Free Tier — Vercel Services)
 
-CampusDrive now deploys **both the React frontend and the Express backend together on one Vercel project** via [`api/index.js`](api/index.js) and [`vercel.json`](vercel.json) — no separate Render service required! (The standalone Node entrypoint [`backend/server.js`](backend/server.js) and [`render.yaml`](render.yaml) remain available if you ever want to host the API separately.)
+CampusDrive deploys **both services together in one Vercel project** using **Vercel Services** ([`vercel.json`](vercel.json)):
+
+- **`campusdrive-api`** (`backend/`, Express, entrypoint `server.js`) — public on `/health`, `/api/*`, and raw/download `/s/:token` requests.
+- **`frontend`** (`frontend/`, Vite React SPA) — public catch-all `/*` (including browser `/s/:token` share pages).
+
+Run both services together locally with:
+
+```bash
+vercel dev
+```
 
 1. **MongoDB Atlas (Database)**:
    - Sign up on MongoDB Atlas → Create a **Free M0** cluster → Create a database user → Under Network Access allow `0.0.0.0/0` → Copy the connection string into `MONGODB_URI` (include `/campusdrive` before `?`).
 2. **Supabase Storage (Private Bucket)**:
    - Sign up on Supabase → Create a Free project → Go to **Storage** → Create bucket named `campusdrive-files` with **Public bucket = OFF** → Go to **Settings → API** → Copy Project URL (`SUPABASE_URL`) and `service_role` key (`SUPABASE_SERVICE_ROLE_KEY`). Never commit this key or expose it to the frontend.
-3. **Vercel (Frontend + Serverless Backend — One Deploy)**:
+3. **Vercel (Multi-Service Project — One Deploy)**:
    - Go to Vercel Dashboard → **Add New → Project** → Import `AnantKumarTech/cloud-project`.
-   - Leave **Root Directory** at the **repository root** (do **not** set it to `frontend` — root [`vercel.json`](vercel.json) automatically builds `frontend/dist` and bundles `api/index.js`).
+   - Leave **Root Directory** at the **repository root** (root [`vercel.json`](vercel.json) defines both `campusdrive-api` and `frontend`).
    - Add these Environment Variables: `ROLL_NO`, `MONGODB_URI`, `JWT_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET=campusdrive-files` (leave `VITE_API_URL` empty for same-origin API calls).
    - Click **Deploy**.
-   - **Important Vercel Hobby Note**: Vercel caps Serverless Function request bodies at **4.5 MB**. Total tenant quota remains **15 MB** (multiple files up to 4.5 MB each). If you need single-file uploads between 4.5 MB and 15 MB, deploy `backend/` separately on Render via [`render.yaml`](render.yaml) and set `VITE_API_URL`.
+   - **Important Vercel Hobby Note**: Vercel caps Function request bodies at **4.5 MB**. Total tenant quota remains **15 MB** (multiple files up to 4.5 MB each). If you need single-file uploads between 4.5 MB and 15 MB, deploy `backend/` separately on Render via [`render.yaml`](render.yaml) and set `VITE_API_URL`.
 
-> **Smart `/s/:token` Routing**: Opening `https://<your-app>.vercel.app/s/<TOKEN>` in a browser (`Accept: text/html`) renders the React share page with countdown and preview, while `curl https://<your-app>.vercel.app/s/<TOKEN>`, `?download=1`, and `?inline=true` stream the file directly from `api/index.js` (returning HTTP `410 Gone` after 10 minutes).
+> **Smart `/s/:token` Routing**: Opening `https://<your-app>.vercel.app/s/<TOKEN>` in a browser (`Accept: text/html`) routes to the `frontend` React share page with countdown and preview, while `curl https://<your-app>.vercel.app/s/<TOKEN>`, `?download=1`, and `?inline=true` route to `campusdrive-api` and stream the file directly (returning HTTP `410 Gone` after 10 minutes).
 
 ### REST API Endpoints
 

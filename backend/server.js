@@ -5,6 +5,7 @@ const { ensureBucket, isConfigured } = require('./services/storageService');
 const { getGitCommitHash } = require('./utils/formatters');
 
 const PORT = Number(process.env.PORT) || 5000;
+const app = createApp({ ensureDb: true });
 
 async function startServer() {
   try {
@@ -21,7 +22,6 @@ async function startServer() {
       );
     }
 
-    const app = createApp();
     app.listen(PORT, () => {
       console.log(`[Server] CampusDrive API running on port ${PORT} (commit: ${getGitCommitHash()})`);
     });
@@ -31,4 +31,10 @@ async function startServer() {
   }
 }
 
-startServer();
+// Export the Express app for Vercel Services (framework: "express"),
+// and only bind a local port when executed directly outside Vercel.
+if (require.main === module && !process.env.VERCEL) {
+  startServer();
+}
+
+module.exports = app;
